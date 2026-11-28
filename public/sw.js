@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nnniclom-shell-v8';
+const CACHE_NAME = 'nnniclom-shell-v10';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',

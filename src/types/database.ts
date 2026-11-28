@@ -1,5 +1,5 @@
 export type AppRole = 'owner' | 'partner' | 'legal' | 'engineer';
-export type LangCode = 'es' | 'zh';
+export type LangCode = 'es' | 'en' | 'zh';
 export type TtsVoice = 'Kore' | 'Zephyr';
 export type ChatChannelSlug = 'negociacion' | 'legal' | 'ingenieria';
 export type VaultModule = 'negotiation' | 'legal' | 'engineering' | 'rd';
@@ -114,8 +114,10 @@ export interface ChatChannel {
   id: string;
   slug: ChatChannelSlug;
   name_es: string;
+  name_en: string;
   name_zh: string;
   description_es: string;
+  description_en: string;
   description_zh: string;
 }
 
@@ -128,6 +130,7 @@ export interface ChatMessage {
   target_language: string;
   texto_original: string;
   texto_traducido: string;
+  translations?: Partial<Record<LangCode, string>>;
   original_audio_path: string | null;
   translated_audio_path: string | null;
   translated_audio_mime: string | null;

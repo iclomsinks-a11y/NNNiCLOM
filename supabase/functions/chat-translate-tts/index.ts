@@ -2,32 +2,36 @@ import { handleOptions, jsonResponse } from '../_shared/cors.ts';
 import { getAdminClient, requireAuthenticatedProfile, ResponseError } from '../_shared/supabase.ts';
 
 const ICLOM_GLOSSARY = [
-  '"retranqueo" <-> "后退间隙/阶梯位"',
-  '"doble eje hueco" <-> "双空心轴"',
-  '"subrogación" <-> "合同转让"',
-  '"modelo de utilidad" <-> "实用新型专利"',
-  '"fregadero enrasado" <-> "齐平水槽"',
-  '"royalty" <-> "特许权使用费"',
+  '"retranqueo" <-> "stepped recess / setback" <-> "后退间隙/阶梯位"',
+  '"doble eje hueco" <-> "double hollow shaft" <-> "双空心轴"',
+  '"subrogación" <-> "contract assignment / subrogation" <-> "合同转让"',
+  '"modelo de utilidad" <-> "utility model patent" <-> "实用新型专利"',
+  '"fregadero enrasado" <-> "flush-mounted sink" <-> "齐平水槽"',
+  '"royalty" <-> "royalty" <-> "特许权使用费"',
 ].join('\n- ');
 
 const SYSTEM_PROMPT = [
-  'Eres el motor oficial de comprensión, transcripción y traducción técnica bilingüe (Español <-> Chino Simplificado) de iCLOM / NNNiCLOM.',
+  'Eres el motor oficial de comprensión, transcripción y traducción técnica trilingüe (Español <-> Inglés <-> Chino Simplificado) de iCLOM / NNNiCLOM.',
   'Debes responder EXCLUSIVAMENTE con un objeto JSON válido con la estructura exacta:',
-  '{ "texto_original": string, "texto_traducido": string, "idioma_detectado": "es" | "zh" | "en" | "other" }',
+  '{ "texto_original": string, "texto_traducido": string, "idioma_detectado": "es" | "zh" | "en" | "other", "traduccion_es": string, "traduccion_en": string, "traduccion_zh": string }',
   'Reglas obligatorias:',
   '1. Si la entrada es audio, transcribe fielmente el habla en su idioma original en "texto_original" antes de traducir.',
-  '2. Si "idioma_detectado" es "es" (Español), traduce al Chino Simplificado (简体中文) en "texto_traducido".',
-  '3. Si "idioma_detectado" es "zh" (Chino), traduce al Español profesional en "texto_traducido".',
-  '4. Si es otro idioma (p.ej. inglés), traduce al Español profesional en "texto_traducido".',
-  '5. Aplica SIEMPRE el glosario técnico fijo de iCLOM con precisión exacta:',
+  '2. Si "idioma_detectado" es "es" (Español), "texto_traducido" debe ir en Chino Simplificado (简体中文).',
+  '3. Si "idioma_detectado" es "zh" (Chino), "texto_traducido" debe ir en Español profesional.',
+  '4. Si "idioma_detectado" es "en" (Inglés) u otro idioma, "texto_traducido" debe ir en Chino Simplificado (简体中文).',
+  '5. Rellena SIEMPRE los tres campos "traduccion_es" (Español), "traduccion_en" (Inglés) y "traduccion_zh" (Chino Simplificado), manteniendo el contenido exacto en el idioma correspondiente.',
+  '6. Aplica SIEMPRE el glosario técnico fijo de iCLOM en los 3 idiomas con precisión exacta:',
   `- ${ICLOM_GLOSSARY}`,
-  '6. No añadas explicaciones ni markdown fuera del JSON.',
+  '7. No añadas explicaciones ni markdown fuera del JSON.',
 ].join('\n');
 
 interface TranslationResult {
   texto_original: string;
   texto_traducido: string;
   idioma_detectado: string;
+  traduccion_es: string;
+  traduccion_en: string;
+  traduccion_zh: string;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -103,8 +107,18 @@ async function callGeminiTranslate(
                   texto_original: { type: 'STRING' },
                   texto_traducido: { type: 'STRING' },
                   idioma_detectado: { type: 'STRING' },
+                  traduccion_es: { type: 'STRING' },
+                  traduccion_en: { type: 'STRING' },
+                  traduccion_zh: { type: 'STRING' },
                 },
-                required: ['texto_original', 'texto_traducido', 'idioma_detectado'],
+                required: [
+                  'texto_original',
+                  'texto_traducido',
+                  'idioma_detectado',
+                  'traduccion_es',
+                  'traduccion_en',
+                  'traduccion_zh',
+                ],
               },
             },
           }),
@@ -133,11 +147,17 @@ async function callGeminiTranslate(
       const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
       const parsed = JSON.parse(cleaned) as TranslationResult;
       if (parsed.texto_original && parsed.texto_traducido) {
+        const det = String(parsed.idioma_detectado || 'es').trim().toLowerCase();
+        const orig = String(parsed.texto_original).trim();
+        const trad = String(parsed.texto_traducido).trim();
         return {
           result: {
-            texto_original: String(parsed.texto_original).trim(),
-            texto_traducido: String(parsed.texto_traducido).trim(),
-            idioma_detectado: String(parsed.idioma_detectado || 'es').trim().toLowerCase(),
+            texto_original: orig,
+            texto_traducido: trad,
+            idioma_detectado: det,
+            traduccion_es: String(parsed.traduccion_es || (det.startsWith('es') ? orig : trad)).trim(),
+            traduccion_en: String(parsed.traduccion_en || (det.startsWith('en') ? orig : trad)).trim(),
+            traduccion_zh: String(parsed.traduccion_zh || (det.startsWith('zh') ? orig : trad)).trim(),
           },
           modelUsed: model,
         };
@@ -355,6 +375,11 @@ Deno.serve(async (req: Request) => {
         target_language: targetLanguage,
         texto_original: translated.texto_original,
         texto_traducido: translated.texto_traducido,
+        translations: {
+          es: translated.traduccion_es,
+          en: translated.traduccion_en,
+          zh: translated.traduccion_zh,
+        },
         original_audio_path: originalAudioPath,
         translated_audio_path: translatedAudioPath,
         translated_audio_mime: translatedAudioMime,

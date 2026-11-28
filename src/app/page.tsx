@@ -161,7 +161,9 @@ export default function DashboardPage() {
                         ACTA-{String(ag.agreement_number).padStart(3, '0')}
                       </span>
                       <span className="text-[13px] text-neutral-600 dark:text-neutral-200">
-                        {new Date(ag.pinned_at).toLocaleString(lang === 'zh' ? 'zh-CN' : 'es-ES')}
+                        {new Date(ag.pinned_at).toLocaleString(
+                          lang === 'zh' ? 'zh-CN' : lang === 'en' ? 'en-US' : 'es-ES'
+                        )}
                       </span>
                     </div>
                     <p className="text-sm font-medium mt-1 line-clamp-2">

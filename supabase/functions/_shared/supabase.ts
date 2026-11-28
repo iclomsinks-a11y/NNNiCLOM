@@ -6,7 +6,7 @@ export interface ProfileRow {
   full_name: string;
   company: string;
   role: 'owner' | 'partner' | 'legal' | 'engineer';
-  preferred_language: 'es' | 'zh';
+  preferred_language: 'es' | 'en' | 'zh';
   preferred_voice: 'Kore' | 'Zephyr';
   nda_accepted: boolean;
   nda_accepted_at: string | null;

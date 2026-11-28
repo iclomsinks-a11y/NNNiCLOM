@@ -141,13 +141,23 @@ export default function NdaPage() {
           </div>
         )}
 
-        {/* Dual language clauses */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Multi-language clauses */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="apple-card rounded-3xl p-6 space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-200">
               Español · {NNN_AGREEMENT_TEXT.version}
             </div>
             {NNN_AGREEMENT_TEXT.es.map((clause, i) => (
+              <p key={i} className="text-xs leading-relaxed text-neutral-700 dark:text-neutral-200">
+                {clause}
+              </p>
+            ))}
+          </div>
+          <div className="apple-card rounded-3xl p-6 space-y-3">
+            <div className="text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-200">
+              English · {NNN_AGREEMENT_TEXT.version}
+            </div>
+            {NNN_AGREEMENT_TEXT.en.map((clause, i) => (
               <p key={i} className="text-xs leading-relaxed text-neutral-700 dark:text-neutral-200">
                 {clause}
               </p>

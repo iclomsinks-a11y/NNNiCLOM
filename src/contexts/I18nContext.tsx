@@ -6,31 +6,44 @@ import type { LangCode } from '@/types/database';
 
 interface I18nContextValue {
   lang: LangCode;
-  setLang: (lang: LangCode) => void;
   t: ReturnType<typeof tDict>;
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
+export function detectDeviceLanguage(): LangCode {
+  if (typeof navigator === 'undefined') return 'es';
+  const candidates =
+    Array.isArray(navigator.languages) && navigator.languages.length > 0
+      ? navigator.languages
+      : [navigator.language];
+
+  for (const raw of candidates) {
+    const code = String(raw || '').toLowerCase();
+    if (code.startsWith('zh')) return 'zh';
+    if (code.startsWith('es')) return 'es';
+    if (code.startsWith('en')) return 'en';
+  }
+  return 'en';
+}
+
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<LangCode>('es');
+  const [lang, setLang] = useState<LangCode>('es');
 
   useEffect(() => {
-    const saved = typeof window !== 'undefined' ? window.localStorage.getItem('nnniclom_lang') : null;
-    if (saved === 'es' || saved === 'zh') {
-      setLangState(saved);
-    }
+    const sync = () => {
+      const detected = detectDeviceLanguage();
+      setLang(detected);
+      document.documentElement.lang = detected === 'zh' ? 'zh-CN' : detected;
+    };
+
+    sync();
+    window.addEventListener('languagechange', sync);
+    return () => window.removeEventListener('languagechange', sync);
   }, []);
 
-  const setLang = (next: LangCode) => {
-    setLangState(next);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('nnniclom_lang', next);
-    }
-  };
-
   return (
-    <I18nContext.Provider value={{ lang, setLang, t: tDict(lang) }}>
+    <I18nContext.Provider value={{ lang, t: tDict(lang) }}>
       {children}
     </I18nContext.Provider>
   );

@@ -11,6 +11,153 @@ const SUBSECTION_TO_MODULE: Record<string, string> = {
   titanium_series: 'engineering',
 };
 
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function generateSixDigitCode(): string {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String((arr[0] % 900000) + 100000);
+}
+
+function generateHexToken(bytes = 32): string {
+  const arr = new Uint8Array(bytes);
+  crypto.getRandomValues(arr);
+  return Array.from(arr)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function verifyTurnstileToken(
+  token: unknown,
+  req: Request
+): Promise<{ ok: boolean; error?: string }> {
+  const secret = Deno.env.get('TURNSTILE_SECRET_KEY') ?? '';
+  const responseToken = typeof token === 'string' ? token.trim() : '';
+  if (!secret || !responseToken) {
+    return { ok: false, error: 'Verificación humana requerida.' };
+  }
+
+  const form = new URLSearchParams();
+  form.set('secret', secret);
+  form.set('response', responseToken);
+  const remoteIp =
+    req.headers.get('cf-connecting-ip') ??
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  if (remoteIp) {
+    form.set('remoteip', remoteIp);
+  }
+
+  try {
+    const verifyRes = await fetch(
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form.toString(),
+      }
+    );
+    const data = await verifyRes.json().catch(() => null);
+    if (!verifyRes.ok || !data?.success) {
+      return { ok: false, error: 'Verificación humana inválida o caducada.' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'No se pudo validar la verificación humana.' };
+  }
+}
+
+async function sendPasswordResetEmail(params: {
+  to: string;
+  fullName: string;
+  code: string;
+  resetUrl: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const apiKey = Deno.env.get('RESEND_API_KEY') ?? '';
+  const fromEmail =
+    Deno.env.get('RESEND_FROM_EMAIL') ?? 'notificaciones@gestarian.com';
+  if (!apiKey) {
+    return { ok: false, error: 'RESEND_API_KEY no configurada.' };
+  }
+
+  const formattedCode = `${params.code.slice(0, 3)} ${params.code.slice(3)}`;
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:32px 16px;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;color:#1d1d1f;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;margin:0 auto;background:#ffffff;border-radius:18px;border:1px solid #e5e5ea;overflow:hidden;">
+    <tr>
+      <td style="padding:28px 32px 20px;border-bottom:1px solid #f2f2f7;">
+        <div style="font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#6e6e73;font-weight:600;">NNNiCLOM · iCLOM Executive Vault</div>
+        <div style="margin-top:10px;display:inline-block;padding:4px 10px;border-radius:999px;background:#1c1c1e;color:#ffffff;font-size:11px;font-weight:600;">
+          Restablecimiento de Contraseña · 重置登录密码
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:28px 32px;">
+        <h1 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#1d1d1f;">Hola, ${params.fullName}</h1>
+        <p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#3a3a3c;">
+          Hemos recibido una solicitud para definir una nueva contraseña en tu cuenta de <strong>NNNiCLOM</strong>. Usa este código de verificación (válido 15 minutos):
+        </p>
+        <p style="margin:0 0 18px;font-size:13px;line-height:1.65;color:#6e6e73;">
+          我们已收到您重置 <strong>NNNiCLOM</strong> 登录密码的请求，请使用下方 6 位验证码（15 分钟内有效）：
+        </p>
+        <div style="margin:0 0 22px;padding:16px 20px;background:#f5f5f7;border-radius:14px;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:700;letter-spacing:0.22em;color:#1d1d1f;">
+          ${formattedCode}
+        </div>
+        <p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:#48484a;">
+          También puedes abrir directamente el formulario para escribir tu nueva contraseña pulsando este botón:
+        </p>
+        <a href="${params.resetUrl}" style="display:inline-block;padding:12px 24px;background:#1c1c1e;color:#ffffff;text-decoration:none;border-radius:999px;font-size:14px;font-weight:600;">
+          Restablecer contraseña · 重置密码
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:18px 32px;background:#fafafa;border-top:1px solid #f2f2f7;font-size:11px;color:#8e8e93;">
+        Si no solicitaste este cambio, ignora este mensaje · nnniclom.gestarian.com
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: `NNNiCLOM <${fromEmail}>`,
+      to: [params.to],
+      subject: `[NNNiCLOM] Código para restablecer tu contraseña (${formattedCode}) · 重置密码验证码`,
+      html,
+    }),
+  });
+
+  const txt = await res.text();
+  if (!res.ok) {
+    return { ok: false, error: `Resend HTTP ${res.status}: ${txt}` };
+  }
+  return { ok: true };
+}
+
 Deno.serve(async (req: Request) => {
   const preflight = handleOptions(req);
   if (preflight) return preflight;
@@ -56,7 +203,12 @@ Deno.serve(async (req: Request) => {
       const email = String(body?.email ?? '').trim().toLowerCase();
       const password = String(body?.password ?? '');
       const fullName = String(body?.full_name ?? '').trim();
-      const preferredLanguage = body?.preferred_language === 'zh' ? 'zh' : 'es';
+      const preferredLanguage =
+        body?.preferred_language === 'zh'
+          ? 'zh'
+          : body?.preferred_language === 'en'
+          ? 'en'
+          : 'es';
 
       if (!email || password.length < 8) {
         return jsonResponse(req, { ok: false, error: 'Email válido y contraseña (mínimo 8 caracteres) obligatorios.' }, 400);
@@ -189,6 +341,215 @@ Deno.serve(async (req: Request) => {
         .eq('id', inv.id);
 
       return jsonResponse(req, { ok: true, role: inv.role });
+    }
+
+    if (action === 'request_password_reset') {
+      const email = String(body?.email ?? '').trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        return jsonResponse(req, { ok: false, error: 'Introduce un correo electrónico válido.' }, 400);
+      }
+
+      const captchaCheck = await verifyTurnstileToken(body?.captcha_token, req);
+      if (!captchaCheck.ok) {
+        return jsonResponse(
+          req,
+          { ok: false, error: captchaCheck.error ?? 'Verificación humana requerida.' },
+          403
+        );
+      }
+
+      const windowStart = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+      const { count: recentCount } = await admin
+        .from('password_reset_tokens')
+        .select('id', { count: 'exact', head: true })
+        .ilike('email', email)
+        .gte('created_at', windowStart);
+
+      if ((recentCount ?? 0) >= 4) {
+        return jsonResponse(
+          req,
+          { ok: false, error: 'Demasiadas solicitudes. Espera unos minutos.' },
+          429
+        );
+      }
+
+      const { data: userProfile } = await admin
+        .from('profiles')
+        .select('id, email, full_name, is_active')
+        .ilike('email', email)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (userProfile?.id) {
+        await admin
+          .from('password_reset_tokens')
+          .update({ used_at: new Date().toISOString() })
+          .eq('user_id', userProfile.id)
+          .is('used_at', null);
+
+        const code = generateSixDigitCode();
+        const linkToken = generateHexToken(32);
+        const [codeHash, linkTokenHash] = await Promise.all([
+          sha256Hex(code),
+          sha256Hex(linkToken),
+        ]);
+        const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+        const { error: insertErr } = await admin
+          .from('password_reset_tokens')
+          .insert({
+            user_id: userProfile.id,
+            email: userProfile.email.toLowerCase(),
+            code_hash: codeHash,
+            link_token_hash: linkTokenHash,
+            attempts: 0,
+            expires_at: expiresAt,
+          });
+
+        if (insertErr) {
+          return jsonResponse(req, { ok: false, error: insertErr.message }, 500);
+        }
+
+        const appUrl =
+          Deno.env.get('APP_URL') ?? 'https://nnniclom.gestarian.com';
+        const resetUrl = `${appUrl}/login?reset_token=${encodeURIComponent(
+          linkToken
+        )}&email=${encodeURIComponent(userProfile.email.toLowerCase())}`;
+
+        const mailRes = await sendPasswordResetEmail({
+          to: userProfile.email.toLowerCase(),
+          fullName: userProfile.full_name || userProfile.email,
+          code,
+          resetUrl,
+        });
+
+        if (!mailRes.ok) {
+          return jsonResponse(
+            req,
+            { ok: false, error: mailRes.error ?? 'Error enviando correo de recuperación.' },
+            500
+          );
+        }
+      }
+
+      return jsonResponse(req, { ok: true });
+    }
+
+    if (action === 'confirm_password_reset') {
+      const email = String(body?.email ?? '').trim().toLowerCase();
+      const newPassword = String(body?.new_password ?? '');
+      const confirmPassword = String(body?.confirm_password ?? '');
+      const rawCode = String(body?.code ?? '').replace(/\s+/g, '').trim();
+      const rawResetToken = String(body?.reset_token ?? '').trim();
+
+      if (!email || !email.includes('@')) {
+        return jsonResponse(req, { ok: false, error: 'Introduce tu correo electrónico.' }, 400);
+      }
+
+      if (newPassword.length < 8) {
+        return jsonResponse(
+          req,
+          { ok: false, error: 'La nueva contraseña debe tener al menos 8 caracteres.' },
+          400
+        );
+      }
+
+      if (newPassword !== confirmPassword) {
+        return jsonResponse(
+          req,
+          { ok: false, error: 'Las contraseñas no coinciden.' },
+          400
+        );
+      }
+
+      if (!rawResetToken && !/^\d{6}$/.test(rawCode)) {
+        return jsonResponse(
+          req,
+          { ok: false, error: 'Introduce el código de 6 dígitos enviado a tu correo.' },
+          400
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      const { data: tokenRow, error: tokenErr } = await admin
+        .from('password_reset_tokens')
+        .select('*')
+        .ilike('email', email)
+        .is('used_at', null)
+        .gt('expires_at', nowIso)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (tokenErr || !tokenRow) {
+        return jsonResponse(
+          req,
+          { ok: false, error: 'El código ha caducado o no es válido. Solicita uno nuevo.' },
+          400
+        );
+      }
+
+      if (Number(tokenRow.attempts ?? 0) >= 5) {
+        await admin
+          .from('password_reset_tokens')
+          .update({ used_at: nowIso })
+          .eq('id', tokenRow.id);
+        return jsonResponse(
+          req,
+          { ok: false, error: 'Demasiados intentos fallidos. Solicita un nuevo código.' },
+          429
+        );
+      }
+
+      const candidateHash = rawResetToken
+        ? await sha256Hex(rawResetToken)
+        : await sha256Hex(rawCode);
+      const expectedHash = rawResetToken
+        ? String(tokenRow.link_token_hash ?? '')
+        : String(tokenRow.code_hash ?? '');
+
+      if (!timingSafeEqualHex(candidateHash, expectedHash)) {
+        await admin
+          .from('password_reset_tokens')
+          .update({ attempts: Number(tokenRow.attempts ?? 0) + 1 })
+          .eq('id', tokenRow.id);
+        return jsonResponse(
+          req,
+          { ok: false, error: 'Código de verificación incorrecto.' },
+          400
+        );
+      }
+
+      const { data: consumedRow, error: consumeErr } = await admin
+        .from('password_reset_tokens')
+        .update({ used_at: nowIso })
+        .eq('id', tokenRow.id)
+        .is('used_at', null)
+        .select('id')
+        .maybeSingle();
+
+      if (consumeErr || !consumedRow) {
+        return jsonResponse(
+          req,
+          { ok: false, error: 'El código ya fue utilizado. Solicita uno nuevo.' },
+          409
+        );
+      }
+
+      const { error: updateAuthErr } = await admin.auth.admin.updateUserById(
+        tokenRow.user_id,
+        { password: newPassword }
+      );
+
+      if (updateAuthErr) {
+        return jsonResponse(
+          req,
+          { ok: false, error: updateAuthErr.message },
+          500
+        );
+      }
+
+      return jsonResponse(req, { ok: true });
     }
 
     return jsonResponse(req, { ok: false, error: 'Acción inválida.' }, 400);

@@ -265,7 +265,11 @@ export default function ChatPage() {
           <div className="lg:col-span-8 apple-card rounded-3xl flex flex-col h-[68vh] min-h-[480px] overflow-hidden">
             {activeChannel && (
               <div className="px-5 py-3 border-b border-black/8 dark:border-white/10 text-xs text-neutral-600 dark:text-neutral-200">
-                {lang === 'zh' ? activeChannel.description_zh : activeChannel.description_es}
+                {lang === 'zh'
+                  ? activeChannel.description_zh
+                  : lang === 'en'
+                  ? activeChannel.description_en || activeChannel.description_es
+                  : activeChannel.description_es}
               </div>
             )}
 
@@ -280,9 +284,10 @@ export default function ChatPage() {
                   const isMine = msg.sender_id === profile?.id;
                   const showOrig = Boolean(expandedOriginals[msg.id]);
                   const primaryText =
-                    msg.idioma_detectado === lang ? msg.texto_original : msg.texto_traducido;
+                    msg.translations?.[lang] ||
+                    (msg.idioma_detectado === lang ? msg.texto_original : msg.texto_traducido);
                   const secondaryText =
-                    msg.idioma_detectado === lang ? msg.texto_traducido : msg.texto_original;
+                    primaryText !== msg.texto_original ? msg.texto_original : msg.texto_traducido;
 
                   return (
                     <div
@@ -487,8 +492,8 @@ export default function ChatPage() {
             </div>
             <div className="divide-y divide-black/6 dark:divide-white/8">
               {ICLOM_GLOSSARY.map((item) => (
-                <div key={item.es} className="py-2.5 flex items-center justify-between gap-4 text-sm">
-                  <span className="font-medium">{item.es}</span>
+                <div key={item.es} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 text-sm">
+                  <span className="font-medium">{lang === 'en' ? item.en : item.es}</span>
                   <span className="text-blue-500 font-semibold">{item.zh}</span>
                 </div>
               ))}

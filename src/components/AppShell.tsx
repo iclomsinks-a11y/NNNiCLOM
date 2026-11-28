@@ -26,7 +26,7 @@ import { IclomLogo } from '@/components/IclomLogo';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { session, profile, profileError, hasRdAccess, loading, refreshProfile, signOut } = useAuth();
-  const { lang, setLang, t } = useI18n();
+  const { t } = useI18n();
   const { theme, toggleTheme } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
@@ -239,32 +239,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Instant Language Toggle ES / 简体中文 */}
-            <div
-              className="inline-flex items-center p-0.5 rounded-full bg-black/6 dark:bg-white/10 border border-black/5 dark:border-white/10"
-              role="group"
-              aria-label="Language"
-            >
-              <button
-                onClick={() => setLang('es')}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer ${lang === 'es'
-                  ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-sm'
-                  : 'text-neutral-600 dark:text-neutral-200'
-                  }`}
-              >
-                ES
-              </button>
-              <button
-                onClick={() => setLang('zh')}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer ${lang === 'zh'
-                  ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-sm'
-                  : 'text-neutral-600 dark:text-neutral-200'
-                  }`}
-              >
-                简体中文
-              </button>
-            </div>
-
             {/* Theme Toggle */}
             <button
               onClick={toggleTheme}
