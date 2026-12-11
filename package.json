@@ -15,7 +15,9 @@
     "next": "^15.3.1",
     "pdfjs-dist": "^5.2.133",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "three": "^0.187.0",
+    "tus-js-client": "^4.3.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
@@ -23,6 +25,7 @@
     "@types/node": "^22.14.1",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
+    "@types/three": "^0.187.0",
     "eslint": "^9.25.1",
     "eslint-config-next": "^15.3.1",
     "tailwindcss": "^4.1.4",

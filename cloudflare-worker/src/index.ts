@@ -53,6 +53,11 @@ function buildUpstreamHeaders(request: Request, upstreamHost: string): Headers {
     }
   });
   headers.set('Host', upstreamHost);
+  // Preservar la IP real del cliente (p. ej. Carl en China) hacia el backend.
+  // Se sobrescribe siempre para impedir suplantación desde el cliente.
+  const clientIp = request.headers.get('cf-connecting-ip') || '';
+  headers.set('cf-connecting-ip', clientIp);
+  headers.set('x-nnn-client-ip', clientIp);
   return headers;
 }
 

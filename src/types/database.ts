@@ -13,6 +13,10 @@ export type VaultSubsection =
   | 'titanium_series'
   | 'future_rd';
 
+export type TranslationStatus = 'pending' | 'processing' | 'completed' | 'failed';
+export type NegotiationCategory = 'Patente' | 'Royalties' | 'Salario' | 'Territorialidad';
+export type NegotiationTermStatus = 'abierto' | 'aceptado' | 'rechazado';
+
 export interface Profile {
   id: string;
   email: string;
@@ -25,6 +29,8 @@ export interface Profile {
   nda_accepted_at: string | null;
   invited_by: string | null;
   is_active: boolean;
+  mfa_enforced?: boolean;
+  revoked_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -41,6 +47,8 @@ export interface Invitation {
   status: 'pending' | 'accepted' | 'revoked' | 'expired';
   expires_at: string;
   accepted_at: string | null;
+  consumed_at?: string | null;
+  consumed_by?: string | null;
   created_at: string;
 }
 
@@ -107,6 +115,8 @@ export interface DocumentAccessLog {
   user_id: string;
   action: 'preview_watermarked' | 'download_signed' | 'upload' | 'rd_grant' | 'rd_revoke';
   watermark_stamp: string;
+  client_ip?: string | null;
+  delivery_mode?: string | null;
   created_at: string;
 }
 
@@ -137,6 +147,9 @@ export interface ChatMessage {
   tts_voice: TtsVoice;
   ai_model_used: string;
   is_pinned_agreement: boolean;
+  translation_status?: TranslationStatus;
+  translation_error?: string | null;
+  ai_assisted?: boolean;
   created_at: string;
 }
 
@@ -152,4 +165,70 @@ export interface PinnedAgreement {
   content_sha256: string;
   note: string;
   pinned_at: string;
+}
+
+export interface GlossaryTerm {
+  id: string;
+  term_es: string;
+  term_en: string;
+  term_zh: string;
+  category: 'engineering' | 'legal' | 'ip' | 'commercial';
+  notes?: string;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface NegotiationChangeEntry {
+  timestamp: string;
+  actor_id?: string | null;
+  actor_name: string;
+  party: string;
+  action: string;
+  note?: string;
+  deed_sha256?: string;
+}
+
+export interface NegotiationTerm {
+  id: string;
+  id_clausula: string;
+  titulo: string;
+  categoria: NegotiationCategory;
+  propuesta_titular: string;
+  contrapropuesta_inversor: string;
+  estado: NegotiationTermStatus;
+  aprobado_titular: boolean;
+  aprobado_titular_at: string | null;
+  aprobado_inversor: boolean;
+  aprobado_inversor_at: string | null;
+  historial_cambios: NegotiationChangeEntry[];
+  acta_inmutable_json: Record<string, unknown> | null;
+  acta_sha256: string | null;
+  locked_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CadAnnotation {
+  id: string;
+  document_id: string;
+  author_id: string;
+  author_name?: string;
+  label: string;
+  note: string;
+  pos_x: number;
+  pos_y: number;
+  pos_z: number;
+  severity: 'info' | 'warning' | 'critical';
+  created_at: string;
+}
+
+export interface ChannelMember {
+  id: string;
+  channel_id: string;
+  user_id: string;
+  invited_by: string | null;
+  invited_at: string;
+  expires_at: string | null;
+  can_post: boolean;
+  created_at: string;
 }
