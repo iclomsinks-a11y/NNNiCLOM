@@ -23,3 +23,5 @@ npm-debug.log*
 /docs/
 /public/pdf.worker.min.mjs
 *.tsbuildinfo
+
+DEPLOY_BLUEPRINT.md
